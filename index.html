@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="写真の顔を自動で見つけて、モザイクやてんぷるスタンプで隠せるアプリ。処理は端末の中だけで行います。">
+<meta name="theme-color" content="#f5bd4c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="てんぷるモザイク">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>てんぷるモザイク</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&amp;family=Mochiy+Pop+One&amp;display=swap&amp;text=%E3%81%A6%E3%82%93%E3%81%B7%E3%82%8B%E3%83%A2%E3%82%B6%E3%82%A4%E3%82%AF">
+<style>
+:root{color-scheme:light dark;--bg:#fff;--ink:#2b1a0d;--mute:#6e5744;--field:#f5bd4c;--fink:#2b1a0d;--line:#ecdcc6;--btn:#2b1a0d;--bink:#fff;--gold:#ffd24a;--jp:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI",Meiryo,system-ui,sans-serif;--maxh:56vh}
+:root[data-theme=light]{color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#150d07;--ink:#fbeedd;--mute:#c6ad95;--field:#3d2611;--fink:#fbeedd;--line:#3b2b1e;--btn:#f5bd4c;--bink:#150d07}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#150d07;--ink:#fbeedd;--mute:#c6ad95;--field:#3d2611;--fink:#fbeedd;--line:#3b2b1e;--btn:#f5bd4c;--bink:#150d07}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--jp);overflow-x:clip;-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit}[hidden]{display:none!important}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:12px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);font-weight:700;font-size:15px;cursor:pointer;text-align:center;line-height:1.25;-webkit-tap-highlight-color:transparent}
+.btn.pri{background:var(--btn);color:var(--bink);border-color:var(--btn)}.btn.big{min-height:56px;font-size:17px;width:100%}
+.btn[aria-pressed=true]{background:var(--ink);color:var(--bg)}.btn:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid #2f7bff;outline-offset:2px}.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip-path:inset(50%)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+body>header{display:flex;align-items:center;gap:10px;padding:10px max(16px,4vw);padding-top:max(10px,env(safe-area-inset-top));border-bottom:1.5px solid var(--ink)}
+h1{flex:1;margin:0;font:400 clamp(26px,6vw,34px)/1.05 "Mochiy Pop One",var(--jp);white-space:nowrap}h1 b{font:inherit;font-family:"DotGothic16",var(--jp);margin-left:.06em}
+#pickTop{min-height:40px;font-size:14px;padding:0 12px}
+</style>
+<header>
+<h1>てんぷる<b>モザイク</b></h1>
+<label class="btn" for="file" id="pickTop" hidden>別の写真</label>
+</header>
+
+<style>
+main{display:grid;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1fr) 380px;min-height:calc(100% - 62px)}:root{--maxh:calc(100vh - 120px)}}
+#field{background:var(--field);color:var(--fink);padding:16px max(16px,4vw);display:grid;place-items:center;position:relative}
+#field.over{outline:3px dashed var(--fink);outline-offset:-10px}
+#empty{display:grid;justify-items:center;gap:12px;width:min(100%,600px);text-align:center}
+#art{width:100%;height:auto;max-height:44vh;display:block}
+#empty .btn{max-width:360px}
+#empty p{margin:0;font-size:14px}
+#frame{position:relative;--ar:1.333;width:min(100%,calc(var(--maxh) * var(--ar)));aspect-ratio:var(--ar);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+#view{display:block;width:100%;height:100%;box-shadow:10px 10px 0 rgba(90,50,8,.22)}
+#frame.adding{cursor:crosshair;touch-action:none;touch-action:pinch-zoom}#frame.adding .fb{pointer-events:none}
+.fb{position:absolute;padding:0;border:0;background:transparent;cursor:pointer;outline:2px solid var(--gold);box-shadow:0 0 0 3px rgba(0,0,0,.55),inset 0 0 0 1px rgba(0,0,0,.4);-webkit-tap-highlight-color:transparent}
+.fb::before{content:"";position:absolute;inset:-8px}
+.fb[aria-pressed=false]{outline:2px dashed #fff;box-shadow:0 0 0 3px rgba(0,0,0,.4);background:rgba(255,255,255,.12)}
+.fb span{position:absolute;left:-2px;bottom:100%;margin-bottom:3px;padding:2px 6px;border-radius:6px;background:#fff;color:#111;font-size:12px;font-weight:700;line-height:1.4;white-space:nowrap}
+.fb[aria-pressed=true] span{display:none}
+.fb:focus-visible{outline:3px solid #2f7bff}
+#draft{position:absolute;outline:2px dashed #fff;box-shadow:0 0 0 3px rgba(0,0,0,.5);background:rgba(255,210,74,.3);pointer-events:none}
+#chip{position:absolute;left:10px;top:10px;padding:6px 12px;border-radius:99px;background:#111;color:#fff;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;pointer-events:none}
+</style>
+<main>
+<section id="field" aria-label="写真">
+<div id="empty">
+<svg id="art" viewBox="0 0 640 400" role="img" aria-label="写真に写った3人のうち、まん中の人の顔を顔つきのエビ天スタンプで、左右の人の顔をモザイクで隠したイラスト"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fd3ff"/><stop offset="1" stop-color="#e3f3ff"/></linearGradient><clipPath id="ph"><rect x="98" y="54" width="444" height="282" rx="10"/></clipPath></defs><g transform="rotate(7 330 200)"><rect x="92" y="44" width="476" height="318" rx="18" fill="#fff" fill-opacity=".4"/></g><rect x="94" y="52" width="476" height="318" rx="18" fill="#7a4a12" fill-opacity=".22"/><rect x="82" y="38" width="476" height="318" rx="18" fill="#fff"/><g clip-path="url(#ph)"><rect x="98" y="54" width="444" height="282" fill="url(#sky)"/><circle cx="482" cy="104" r="22" fill="#fff6c9"/><path d="M98 262 C180 214 260 232 330 246 C410 262 470 220 542 236 V336 H98Z" fill="#cdeedc"/><path d="M98 300 C200 270 300 286 380 292 C450 298 500 280 542 286 V336 H98Z" fill="#a9dfbf"/><clipPath id="bl"><path d="M146.5 360 C146.5 273.2 166.5 252.8 202.0 252.8 C237.5 252.8 257.5 273.2 257.5 360Z"/></clipPath><path d="M146.5 360 C146.5 273.2 166.5 252.8 202.0 252.8 C237.5 252.8 257.5 273.2 257.5 360Z" fill="#2b1a0d"/><rect x="217.5" y="250.8" width="111.0" height="200" fill="#140a04" clip-path="url(#bl)"/><path d="M162.0 271.4 C168.7 257.3 184.2 253.6 199.8 253.6" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="3" stroke-linecap="round"/><rect x="190.2" y="236.2" width="23.7" height="22.2" fill="#d9a07c"/><circle cx="202" cy="214" r="37" fill="#efc29e"/><path d="M164.3 212.2 C163.2 167.8 240.8 167.8 239.7 212.2 C220.5 191.1 183.5 191.1 164.3 212.2Z" fill="#2b1d14"/><rect x="170.2" y="186.6" width="13.2" height="13.2" fill="#2b1d14"/><rect x="182.9" y="186.6" width="13.2" height="13.2" fill="#2b1d14"/><rect x="195.6" y="186.6" width="13.2" height="13.2" fill="#f6d7bc"/><rect x="208.4" y="186.6" width="13.2" height="13.2" fill="#2b1d14"/><rect x="221.1" y="186.6" width="13.2" height="13.2" fill="#e9b68f"/><rect x="170.2" y="199.3" width="13.2" height="13.2" fill="#2b1d14"/><rect x="182.9" y="199.3" width="13.2" height="13.2" fill="#cf9170"/><rect x="195.6" y="199.3" width="13.2" height="13.2" fill="#f6d7bc"/><rect x="208.4" y="199.3" width="13.2" height="13.2" fill="#e4ad87"/><rect x="221.1" y="199.3" width="13.2" height="13.2" fill="#e9b68f"/><rect x="170.2" y="212.1" width="13.2" height="13.2" fill="#f2c9a5"/><rect x="182.9" y="212.1" width="13.2" height="13.2" fill="#f6d7bc"/><rect x="195.6" y="212.1" width="13.2" height="13.2" fill="#dca17b"/><rect x="208.4" y="212.1" width="13.2" height="13.2" fill="#e9b68f"/><rect x="221.1" y="212.1" width="13.2" height="13.2" fill="#f2c9a5"/><rect x="170.2" y="224.8" width="13.2" height="13.2" fill="#cf9170"/><rect x="182.9" y="224.8" width="13.2" height="13.2" fill="#e4ad87"/><rect x="195.6" y="224.8" width="13.2" height="13.2" fill="#e4ad87"/><rect x="208.4" y="224.8" width="13.2" height="13.2" fill="#f2c9a5"/><rect x="221.1" y="224.8" width="13.2" height="13.2" fill="#cf9170"/><rect x="170.2" y="237.5" width="13.2" height="13.2" fill="#f6d7bc"/><rect x="182.9" y="237.5" width="13.2" height="13.2" fill="#f6d7bc"/><rect x="195.6" y="237.5" width="13.2" height="13.2" fill="#e4ad87"/><rect x="208.4" y="237.5" width="13.2" height="13.2" fill="#e4ad87"/><rect x="221.1" y="237.5" width="13.2" height="13.2" fill="#cf9170"/><rect x="166.2" y="182.6" width="71.6" height="71.6" rx="3" fill="none" stroke="#2b1a0d" stroke-width="3"/><clipPath id="br"><path d="M387.5 360 C387.5 276.0 406.4 256.8 440.0 256.8 C473.6 256.8 492.5 276.0 492.5 360Z"/></clipPath><path d="M387.5 360 C387.5 276.0 406.4 256.8 440.0 256.8 C473.6 256.8 492.5 276.0 492.5 360Z" fill="#ff6a3d"/><rect x="454.7" y="254.8" width="105.0" height="200" fill="#d8431f" clip-path="url(#br)"/><path d="M402.2 274.2 C408.5 260.9 423.2 257.4 437.9 257.4" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="3" stroke-linecap="round"/><rect x="428.8" y="241.0" width="22.4" height="21.0" fill="#d9a07c"/><path d="M400.8 251.5 C394.5 178.0 485.5 178.0 479.2 251.5Z" fill="#3a2618"/><circle cx="440" cy="220" r="35" fill="#efc29e"/><path d="M404.3 218.2 C403.2 176.2 476.8 176.2 475.7 218.2 C457.5 198.3 422.5 198.3 404.3 218.2Z" fill="#3a2618"/><rect x="409.9" y="194.1" width="12.5" height="12.5" fill="#cf9170"/><rect x="421.9" y="194.1" width="12.5" height="12.5" fill="#3a2618"/><rect x="434.0" y="194.1" width="12.5" height="12.5" fill="#3a2618"/><rect x="446.0" y="194.1" width="12.5" height="12.5" fill="#3a2618"/><rect x="458.1" y="194.1" width="12.5" height="12.5" fill="#3a2618"/><rect x="409.9" y="206.1" width="12.5" height="12.5" fill="#3a2618"/><rect x="421.9" y="206.1" width="12.5" height="12.5" fill="#f2c9a5"/><rect x="434.0" y="206.1" width="12.5" height="12.5" fill="#f6d7bc"/><rect x="446.0" y="206.1" width="12.5" height="12.5" fill="#dca17b"/><rect x="458.1" y="206.1" width="12.5" height="12.5" fill="#3a2618"/><rect x="409.9" y="218.2" width="12.5" height="12.5" fill="#e9b68f"/><rect x="421.9" y="218.2" width="12.5" height="12.5" fill="#cf9170"/><rect x="434.0" y="218.2" width="12.5" height="12.5" fill="#e9b68f"/><rect x="446.0" y="218.2" width="12.5" height="12.5" fill="#e4ad87"/><rect x="458.1" y="218.2" width="12.5" height="12.5" fill="#dca17b"/><rect x="409.9" y="230.2" width="12.5" height="12.5" fill="#f6d7bc"/><rect x="421.9" y="230.2" width="12.5" height="12.5" fill="#f2c9a5"/><rect x="434.0" y="230.2" width="12.5" height="12.5" fill="#e4ad87"/><rect x="446.0" y="230.2" width="12.5" height="12.5" fill="#f2c9a5"/><rect x="458.1" y="230.2" width="12.5" height="12.5" fill="#f6d7bc"/><rect x="409.9" y="242.3" width="12.5" height="12.5" fill="#e4ad87"/><rect x="421.9" y="242.3" width="12.5" height="12.5" fill="#dca17b"/><rect x="434.0" y="242.3" width="12.5" height="12.5" fill="#f6d7bc"/><rect x="446.0" y="242.3" width="12.5" height="12.5" fill="#cf9170"/><rect x="458.1" y="242.3" width="12.5" height="12.5" fill="#f2c9a5"/><rect x="405.9" y="190.1" width="68.2" height="68.2" rx="3" fill="none" stroke="#2b1a0d" stroke-width="3"/><clipPath id="bc"><path d="M252.5 360 C252.5 268.0 276.8 243.2 320.0 243.2 C363.2 243.2 387.5 268.0 387.5 360Z"/></clipPath><path d="M252.5 360 C252.5 268.0 276.8 243.2 320.0 243.2 C363.2 243.2 387.5 268.0 387.5 360Z" fill="#f4f4f2"/><rect x="338.9" y="241.2" width="135.0" height="200" fill="#d4d4cf" clip-path="url(#bc)"/><path d="M271.4 265.8 C279.5 248.7 298.4 244.2 317.3 244.2" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="3" stroke-linecap="round"/><rect x="305.6" y="223.0" width="28.8" height="27.0" fill="#d9a07c"/><circle cx="320" cy="196" r="45" fill="#efc29e"/><path d="M274.1 193.8 C272.8 139.8 367.2 139.8 365.9 193.8 C342.5 168.1 297.5 168.1 274.1 193.8Z" fill="#1a1411"/><g transform="translate(320.0 198.2) scale(0.5310) translate(-100 -100)" stroke-linecap="round" stroke-linejoin="round"><path d="M126 40 C116 10 128 -18 150 -30 C156 -48 178 -50 185 -35 C199 -40 214 -25 205 -10 C218 -1 214 20 197 24 C181 36 152 48 126 40Z" fill="none" stroke="#fff" stroke-width="10"/><path d="M126 40 C116 10 128 -18 150 -30 C156 -48 178 -50 185 -35 C199 -40 214 -25 205 -10 C218 -1 214 20 197 24 C181 36 152 48 126 40Z" fill="#ff6a3d"/><path d="M140 30 C150 8 161 -14 171 -33" fill="none" stroke="#d8431f" stroke-width="4"/><path d="M146 34 C164 20 183 6 199 -10" fill="none" stroke="#d8431f" stroke-width="4"/><path d="M217.7 104.0 C219.6 108.0 215.4 112.4 214.4 116.5 C213.4 120.6 213.4 124.9 211.7 128.7 C209.9 132.5 205.6 135.4 204.1 139.2 C202.5 143.0 205.1 148.5 202.4 151.4 C199.7 154.4 190.4 153.7 188.0 156.9 C185.7 160.1 188.5 166.0 188.1 170.6 C187.7 175.1 186.8 179.7 185.5 184.0 C184.1 188.4 183.7 194.6 180.1 196.6 C176.6 198.5 168.1 194.4 164.0 195.6 C159.9 196.9 159.1 202.5 155.7 204.3 C152.3 206.0 147.5 205.3 143.7 206.2 C139.9 207.0 136.5 208.1 132.9 209.2 C129.3 210.3 125.6 209.7 122.2 212.7 C118.8 215.8 116.2 225.2 112.5 227.3 C108.8 229.5 104.0 227.2 100.0 225.6 C96.0 224.0 92.2 220.0 88.5 217.9 C84.8 215.8 81.4 214.0 77.7 213.0 C74.0 212.0 69.8 213.3 66.3 212.0 C62.8 210.7 60.2 206.7 56.7 205.1 C53.2 203.5 49.7 202.8 45.3 202.6 C40.8 202.5 33.9 205.6 30.0 204.2 C26.1 202.8 23.7 198.3 21.9 194.2 C20.1 190.1 20.4 184.0 19.2 179.6 C18.1 175.3 17.6 171.2 15.1 168.2 C12.6 165.1 6.4 164.6 4.3 161.5 C2.2 158.3 4.3 152.7 2.4 149.2 C0.5 145.7 -4.4 143.5 -7.2 140.2 C-9.9 136.9 -12.6 133.2 -14.4 129.3 C-16.1 125.4 -19.4 121.1 -17.7 116.9 C-16.1 112.7 -6.1 108.1 -4.3 104.0 C-2.4 99.9 -6.2 96.3 -6.4 92.4 C-6.6 88.5 -5.4 84.8 -5.5 80.7 C-5.6 76.6 -7.9 71.7 -7.0 67.8 C-6.2 64.0 -0.9 61.9 -0.4 57.5 C0.0 53.1 -5.7 45.2 -4.2 41.4 C-2.7 37.6 4.4 36.8 8.5 34.9 C12.6 32.9 16.6 31.2 20.5 29.5 C24.3 27.9 29.4 28.4 31.6 25.0 C33.8 21.5 31.4 12.3 33.5 8.9 C35.7 5.4 41.4 6.6 44.7 4.3 C48.0 2.1 50.2 -2.3 53.4 -4.8 C56.7 -7.2 60.5 -8.9 64.3 -10.3 C68.1 -11.7 71.9 -14.4 76.1 -13.1 C80.2 -11.8 85.3 -3.6 89.3 -2.3 C93.2 -1.0 96.3 -3.7 100.0 -5.3 C103.7 -6.9 107.7 -10.5 111.7 -11.7 C115.7 -13.0 120.0 -13.5 123.9 -12.8 C127.7 -12.1 131.0 -8.7 134.9 -7.6 C138.7 -6.4 143.4 -7.5 147.0 -5.8 C150.6 -4.1 154.0 -1.2 156.3 2.7 C158.5 6.5 158.1 14.1 160.5 17.4 C162.8 20.8 166.5 21.4 170.4 22.6 C174.4 23.9 180.2 23.5 184.2 25.1 C188.3 26.8 192.6 29.0 194.7 32.5 C196.7 35.9 194.8 42.2 196.5 46.0 C198.3 49.8 203.9 51.5 205.2 55.3 C206.4 59.1 204.4 64.5 204.0 68.9 C203.6 73.2 202.9 77.3 202.8 81.3 C202.6 85.3 200.5 89.0 203.0 92.7 C205.5 96.5 215.9 100.0 217.7 104.0Z" fill="none" stroke="#fff" stroke-width="10"/><path d="M217.7 104.0 C219.6 108.0 215.4 112.4 214.4 116.5 C213.4 120.6 213.4 124.9 211.7 128.7 C209.9 132.5 205.6 135.4 204.1 139.2 C202.5 143.0 205.1 148.5 202.4 151.4 C199.7 154.4 190.4 153.7 188.0 156.9 C185.7 160.1 188.5 166.0 188.1 170.6 C187.7 175.1 186.8 179.7 185.5 184.0 C184.1 188.4 183.7 194.6 180.1 196.6 C176.6 198.5 168.1 194.4 164.0 195.6 C159.9 196.9 159.1 202.5 155.7 204.3 C152.3 206.0 147.5 205.3 143.7 206.2 C139.9 207.0 136.5 208.1 132.9 209.2 C129.3 210.3 125.6 209.7 122.2 212.7 C118.8 215.8 116.2 225.2 112.5 227.3 C108.8 229.5 104.0 227.2 100.0 225.6 C96.0 224.0 92.2 220.0 88.5 217.9 C84.8 215.8 81.4 214.0 77.7 213.0 C74.0 212.0 69.8 213.3 66.3 212.0 C62.8 210.7 60.2 206.7 56.7 205.1 C53.2 203.5 49.7 202.8 45.3 202.6 C40.8 202.5 33.9 205.6 30.0 204.2 C26.1 202.8 23.7 198.3 21.9 194.2 C20.1 190.1 20.4 184.0 19.2 179.6 C18.1 175.3 17.6 171.2 15.1 168.2 C12.6 165.1 6.4 164.6 4.3 161.5 C2.2 158.3 4.3 152.7 2.4 149.2 C0.5 145.7 -4.4 143.5 -7.2 140.2 C-9.9 136.9 -12.6 133.2 -14.4 129.3 C-16.1 125.4 -19.4 121.1 -17.7 116.9 C-16.1 112.7 -6.1 108.1 -4.3 104.0 C-2.4 99.9 -6.2 96.3 -6.4 92.4 C-6.6 88.5 -5.4 84.8 -5.5 80.7 C-5.6 76.6 -7.9 71.7 -7.0 67.8 C-6.2 64.0 -0.9 61.9 -0.4 57.5 C0.0 53.1 -5.7 45.2 -4.2 41.4 C-2.7 37.6 4.4 36.8 8.5 34.9 C12.6 32.9 16.6 31.2 20.5 29.5 C24.3 27.9 29.4 28.4 31.6 25.0 C33.8 21.5 31.4 12.3 33.5 8.9 C35.7 5.4 41.4 6.6 44.7 4.3 C48.0 2.1 50.2 -2.3 53.4 -4.8 C56.7 -7.2 60.5 -8.9 64.3 -10.3 C68.1 -11.7 71.9 -14.4 76.1 -13.1 C80.2 -11.8 85.3 -3.6 89.3 -2.3 C93.2 -1.0 96.3 -3.7 100.0 -5.3 C103.7 -6.9 107.7 -10.5 111.7 -11.7 C115.7 -13.0 120.0 -13.5 123.9 -12.8 C127.7 -12.1 131.0 -8.7 134.9 -7.6 C138.7 -6.4 143.4 -7.5 147.0 -5.8 C150.6 -4.1 154.0 -1.2 156.3 2.7 C158.5 6.5 158.1 14.1 160.5 17.4 C162.8 20.8 166.5 21.4 170.4 22.6 C174.4 23.9 180.2 23.5 184.2 25.1 C188.3 26.8 192.6 29.0 194.7 32.5 C196.7 35.9 194.8 42.2 196.5 46.0 C198.3 49.8 203.9 51.5 205.2 55.3 C206.4 59.1 204.4 64.5 204.0 68.9 C203.6 73.2 202.9 77.3 202.8 81.3 C202.6 85.3 200.5 89.0 203.0 92.7 C205.5 96.5 215.9 100.0 217.7 104.0Z" fill="#e39a2b"/><path d="M205.0 98.0 C205.4 101.7 199.8 105.6 197.9 109.3 C196.1 112.9 195.3 116.4 193.7 119.8 C192.2 123.2 190.2 126.4 188.8 129.7 C187.4 133.0 187.6 137.1 185.3 139.8 C183.1 142.6 176.4 142.6 175.4 146.3 C174.5 150.0 179.7 157.5 179.6 162.0 C179.6 166.4 177.3 170.0 175.1 173.0 C172.8 176.0 170.1 179.2 166.1 180.1 C162.1 181.0 154.6 176.9 151.1 178.4 C147.7 179.8 148.4 187.2 145.5 188.9 C142.6 190.7 137.3 187.8 133.9 188.9 C130.6 190.0 128.4 193.4 125.5 195.5 C122.5 197.6 119.3 198.4 116.1 201.4 C113.0 204.5 110.2 213.6 106.7 213.9 C103.2 214.2 98.7 205.7 95.0 203.2 C91.3 200.8 88.1 200.3 84.8 199.1 C81.5 197.8 78.5 196.0 75.0 195.7 C71.6 195.4 67.1 198.5 63.9 197.5 C60.7 196.6 59.3 190.7 55.6 190.0 C52.0 189.3 46.1 193.5 42.1 193.3 C38.0 193.2 33.8 192.0 31.2 189.3 C28.5 186.7 27.2 181.8 26.2 177.5 C25.3 173.1 27.2 166.4 25.5 163.1 C23.7 159.8 18.8 159.9 15.9 157.7 C13.0 155.6 10.1 153.1 8.0 150.2 C6.0 147.3 5.8 143.4 3.6 140.3 C1.4 137.3 -2.7 135.0 -5.1 131.8 C-7.5 128.7 -10.7 125.2 -10.8 121.4 C-10.9 117.6 -8.1 112.9 -5.8 109.0 C-3.5 105.1 2.5 101.6 3.0 98.0 C3.4 94.4 -1.8 90.9 -3.0 87.3 C-4.1 83.6 -3.8 79.9 -3.9 76.1 C-3.9 72.4 -4.1 68.4 -3.3 64.8 C-2.5 61.2 0.2 58.3 0.8 54.4 C1.4 50.5 -2.1 43.9 0.5 41.3 C3.1 38.6 12.1 40.0 16.2 38.5 C20.3 37.0 22.5 34.8 25.0 32.4 C27.4 30.0 29.7 28.0 30.9 24.0 C32.1 20.0 30.2 11.2 32.4 8.4 C34.7 5.6 41.3 8.9 44.5 7.0 C47.7 5.1 48.7 -1.1 51.8 -3.0 C54.8 -4.9 59.3 -4.1 63.0 -4.3 C66.8 -4.5 70.4 -5.6 74.1 -4.1 C77.9 -2.5 82.1 5.4 85.6 5.0 C89.1 4.5 91.6 -4.4 95.0 -6.8 C98.4 -9.3 102.2 -9.4 105.9 -9.9 C109.6 -10.4 113.6 -11.1 117.0 -9.8 C120.4 -8.5 122.9 -3.6 126.3 -2.3 C129.8 -1.0 135.0 -4.2 137.8 -1.9 C140.6 0.3 141.0 7.9 143.1 11.4 C145.1 15.0 146.9 17.7 149.9 19.4 C153.0 21.0 157.1 20.8 161.4 21.3 C165.6 21.9 172.6 20.4 175.6 22.5 C178.6 24.7 178.1 30.5 179.4 34.3 C180.6 38.0 181.5 41.7 183.0 45.2 C184.4 48.6 187.4 51.3 188.1 54.9 C188.8 58.5 187.2 63.1 187.0 66.9 C186.8 70.7 185.4 74.4 186.8 77.7 C188.1 81.1 192.1 83.7 195.1 87.1 C198.1 90.4 204.5 94.3 205.0 98.0Z" fill="#f7c24c"/><ellipse cx="60" cy="50" rx="28" ry="15" fill="#ffe6a0" transform="rotate(-32 60 50)" opacity="0.85"/><ellipse cx="36" cy="96" rx="7" ry="5.6000000000000005" fill="#e8a535" transform="rotate(20 36 96)"/><ellipse cx="160" cy="72" rx="6" ry="4.800000000000001" fill="#e8a535" transform="rotate(-10 160 72)"/><ellipse cx="150" cy="160" rx="8" ry="6.4" fill="#e39a2b" transform="rotate(30 150 160)"/><ellipse cx="58" cy="160" rx="6" ry="4.800000000000001" fill="#e8a535"/><ellipse cx="112" cy="40" rx="5" ry="4.0" fill="#ffe08a"/><ellipse cx="178" cy="120" rx="5" ry="4.0" fill="#ffe08a"/><ellipse cx="30" cy="130" rx="4" ry="3.2" fill="#ffe08a"/><ellipse cx="100" cy="182" rx="6" ry="4.800000000000001" fill="#e8a535" transform="rotate(10 100 182)"/><ellipse cx="48" cy="124" rx="15" ry="9" fill="#ff7d7d" opacity="0.55"/><ellipse cx="152" cy="124" rx="15" ry="9" fill="#ff7d7d" opacity="0.55"/><ellipse cx="70" cy="100" rx="10" ry="13" fill="#2b1a0d"/><ellipse cx="130" cy="100" rx="10" ry="13" fill="#2b1a0d"/><ellipse cx="73.5" cy="95" rx="3.6" ry="3.6" fill="#fff"/><ellipse cx="133.5" cy="95" rx="3.6" ry="3.6" fill="#fff"/><path d="M84 121 Q100 147 116 121 Q100 127 84 121Z" fill="none" stroke="#6b2a10" stroke-width="3"/><path d="M84 121 Q100 147 116 121 Q100 127 84 121Z" fill="#6b2a10"/><ellipse cx="100" cy="134" rx="6.5" ry="3.6" fill="#ff8c8c"/></g></g></svg>
+<label class="btn pri big" for="file">写真を選ぶ</label>
+<p>写真はこの端末の中だけで処理され、どこにも送信されません。ドロップや貼り付けでも読み込めます。</p>
+</div>
+<div id="frame" hidden>
+<canvas id="view" width="4" height="3" aria-label="顔を隠した写真"></canvas>
+<div id="boxes"></div>
+<div id="draft" hidden></div>
+<div id="chip" hidden></div>
+</div>
+<input type="file" id="file" class="vh" accept="image/*">
+</section>
+
+<style>
+#panel{padding:20px max(16px,4vw) max(36px,env(safe-area-inset-bottom));display:grid;gap:20px;align-content:start}
+@media(min-width:900px){#panel{padding:24px;border-left:1.5px solid var(--ink)}}
+#msg{margin:0;font-size:21px;font-weight:800;line-height:1.35}
+#sub{margin:6px 0 0;color:var(--mute);font-size:15px}
+.bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:12px}.bar i{display:block;height:100%;width:0;background:var(--ink);transition:width .2s}
+#barText{margin:6px 0 0;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+#ctl{border:0;margin:0;padding:0;display:grid;gap:20px}#ctl:disabled{opacity:.45}
+fieldset{border:0;margin:0;padding:0}legend,.lab{display:flex;justify-content:space-between;width:100%;padding:0;margin:0 0 8px;font-weight:700;font-size:15px}
+output{font-weight:700;font-variant-numeric:tabular-nums}
+.acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.acts #addBtn{grid-column:1/-1}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1.5px solid var(--ink);border-radius:12px;overflow:hidden}
+.seg label{position:relative;display:flex}.seg input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
+.seg span{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:46px;padding:4px;font-size:14px;font-weight:700;text-align:center;line-height:1.25;border-left:1.5px solid var(--ink)}
+.seg label:first-child span{border-left:0}.seg input:checked+span{background:var(--ink);color:var(--bg)}
+.seg input:focus-visible+span{outline:3px solid #2f7bff;outline-offset:-4px}
+.seg canvas{width:40px;height:40px}
+input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--ink)}
+.ends{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.hint{margin:4px 0 0;font-size:13px;color:var(--mute)}
+.sw{display:flex;align-items:center;justify-content:space-between;min-height:44px;font-weight:700;font-size:15px;cursor:pointer}
+.sw input{appearance:none;-webkit-appearance:none;width:52px;height:30px;border-radius:99px;background:var(--line);position:relative;margin:0;cursor:pointer;transition:background .15s}
+.sw input::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:transform .15s}
+.sw input:checked{background:var(--ink)}.sw input:checked::after{transform:translateX(22px);background:var(--bg)}
+.fine{margin:0;font-size:13px;color:var(--mute)}
+hr{border:0;border-top:1.5px solid var(--line);margin:0}
+</style>
+<section id="panel">
+<div>
+<p id="msg">写真を選ぶと、顔を自動で見つけて隠します</p>
+<p id="sub">見つけた顔は枠で囲まれます。枠をタップするとオン・オフを切り替えられます。</p>
+<div id="barBox"><div class="bar"><i id="bar"></i></div><p id="barText">顔検出の準備中…</p></div>
+<button class="btn" id="retryBtn" hidden style="margin-top:12px">もう一度読み込む</button>
+</div>
+<fieldset id="ctl" disabled>
+<div class="acts">
+<button class="btn" id="addBtn" type="button" aria-pressed="false">＋ 顔を囲んで追加</button>
+<button class="btn" id="undoBtn" type="button" disabled>元に戻す</button>
+<button class="btn" id="cmpBtn" type="button" aria-pressed="false">元の写真と比べる</button>
+</div>
+<fieldset><legend>隠し方</legend>
+<div class="seg">
+<label><input type="radio" name="style" value="mosaic" checked><span>モザイク</span></label>
+<label><input type="radio" name="style" value="blur"><span>ぼかし</span></label>
+<label><input type="radio" name="style" value="fill"><span>塗りつぶし</span></label>
+<label><input type="radio" name="style" value="stamp"><span>スタンプ</span></label>
+</div>
+</fieldset>
+<div id="levelRow">
+<label class="lab" for="level">強さ <output id="levelOut" for="level">3</output></label>
+<input type="range" id="level" min="1" max="5" step="1" value="3">
+<div class="ends"><span>弱い</span><span>強い</span></div>
+</div>
+<fieldset id="stampRow" hidden><legend>スタンプ</legend>
+<div class="seg">
+<label><input type="radio" name="stamp" value="smile"><span><canvas width="80" height="80" data-s="smile"></canvas>ニコ</span></label>
+<label><input type="radio" name="stamp" value="cat"><span><canvas width="80" height="80" data-s="cat"></canvas>ねこ</span></label>
+<label><input type="radio" name="stamp" value="bear"><span><canvas width="80" height="80" data-s="bear"></canvas>くま</span></label>
+<label><input type="radio" name="stamp" value="tempura" checked><span><canvas width="80" height="80" data-s="tempura"></canvas>てんぷる</span></label>
+</div>
+</fieldset>
+<div>
+<label class="lab" for="pad">隠す範囲 <output id="padOut" for="pad">+20%</output></label>
+<input type="range" id="pad" min="0" max="60" step="5" value="20">
+<p class="hint">自動で見つけた顔の周りをどこまで広く隠すか。手で囲んだ枠はそのままです。</p>
+</div>
+<label class="sw" for="showBoxes">枠を表示<input type="checkbox" id="showBoxes" checked></label>
+<div>
+<button class="btn" id="fineBtn" type="button" style="width:100%">小さな顔をもっと探す</button>
+<p class="hint">集合写真などで小さく写った顔を探します。少し時間がかかります。</p>
+</div>
+<hr>
+<button class="btn pri big" id="saveBtn" type="button">画像を保存</button>
+</fieldset>
+<p class="fine">保存した画像には位置情報などの撮影データは含まれません。自動検出は完ぺきではないので、保存する前に見落としがないか必ず確認してください。</p>
+<p class="fine">顔の検出には face-api（MIT License）と TensorFlow.js（Apache License 2.0）を使っています。</p>
+</section>
+</main>
+
+<style>
+#sheet{width:min(560px,calc(100% - 24px));max-height:calc(100% - 24px);padding:0;border:1.5px solid var(--ink);border-radius:16px;background:var(--bg);color:var(--ink)}
+#sheet::backdrop{background:rgba(0,0,0,.55)}
+#sheet .in{display:grid;gap:12px;padding:16px}
+#sheet .hd{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#sheet h2{margin:0;font-size:18px}
+#outImg{display:block;width:100%;max-height:56vh;object-fit:contain;background:var(--field);border-radius:8px;-webkit-touch-callout:default;user-select:auto}
+#sheet p{margin:0;font-size:14px;color:var(--mute)}
+#toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;max-width:calc(100% - 32px);padding:10px 16px;border-radius:12px;background:#111;color:#fff;font-size:14px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+</style>
+<dialog id="sheet" aria-labelledby="shTitle">
+<div class="in">
+<div class="hd"><h2 id="shTitle">保存用の画像</h2><button class="btn" id="shClose" type="button">閉じる</button></div>
+<img id="outImg" alt="顔を隠した保存用の画像">
+<p id="shNote">画像を長押しすると保存やコピーができます。パソコンでは右クリックで保存できます。</p>
+<p id="shInfo"></p>
+<button class="btn pri" id="shareBtn" type="button" hidden>共有して保存</button>
+<button class="btn" id="copyBtn" type="button">画像をコピー</button>
+</div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const LIB = 'lib/face-api-1.7.15.js', MODEL = 'model/ssd.json', MODEL_BYTES = 7515752;
+const LS = 'face-mosaic:v1';
+const S = {style: 'mosaic', level: 3, pad: 20, stamp: 'tempura', show: true};
+try { const p = JSON.parse(localStorage.getItem(LS) || '{}');
+  if (['mosaic', 'blur', 'fill', 'stamp'].includes(p.style)) S.style = p.style;
+  if (p.level >= 1 && p.level <= 5) S.level = Math.round(p.level);
+  if (p.pad >= 0 && p.pad <= 60) S.pad = Math.round(p.pad / 5) * 5;
+  if (['smile', 'cat', 'bear', 'tempura'].includes(p.stamp)) S.stamp = p.stamp;
+  if (typeof p.show === 'boolean') S.show = p.show;
+} catch (e) {}
+const savePrefs = () => { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} };
+
+const field = $('field'), frame = $('frame'), view = $('view'), boxesEl = $('boxes'), draft = $('draft'), chip = $('chip');
+const vg = view.getContext('2d');
+const src = document.createElement('canvas'), sg = src.getContext('2d', {willReadFrequently: true});
+const mk = () => document.createElement('canvas');
+const TA = mk(), TB = mk(), T1 = mk(), T2 = mk(), T3 = mk(), NET = mk();
+NET.width = NET.height = 512;
+let W = 0, H = 0, outType = 'image/jpeg', baseName = 'photo', boxes = [], undo = [], nid = 1;
+let adding = false, comparing = false, busy = false, pending = false, scanned = false, drag = null, pre = null, raf = 0, toastT = 0;
+const E = {ready: false, failed: false, cpu: false};
+
+/* ---------- small helpers ---------- */
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const mb = n => (n / 1048576).toFixed(1);
+function toast(t) { const el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 2600); }
+function setMsg(m, s) { $('msg').textContent = m; if (s != null) $('sub').textContent = s; }
+function setBar(f, t) { $('barBox').hidden = false; $('bar').style.width = (clamp(f, 0, 1) * 100).toFixed(1) + '%'; $('barText').textContent = t; }
+const hideBar = () => { $('barBox').hidden = true; };
+function setChip(t) { chip.hidden = !t; chip.textContent = t || ''; }
+function b64(s) {
+  if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s);
+  const bin = atob(s), n = bin.length, u = new Uint8Array(n);
+  for (let i = 0; i < n; i++) u[i] = bin.charCodeAt(i);
+  return u;
+}
+const tick = () => new Promise(r => setTimeout(r, 0));
+
+/* ---------- face detection engine ---------- */
+function loadScript(u) {
+  return new Promise((ok, ng) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = () => ng(new Error('script')); document.body.appendChild(s); });
+}
+async function fetchText(u, onp) {
+  const r = await fetch(u);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  if (!r.body || !r.body.getReader) { const t = await r.text(); onp(MODEL_BYTES); return t; }
+  const rd = r.body.getReader(), dec = new TextDecoder(), parts = [];
+  let got = 0;
+  for (;;) { const {done, value} = await rd.read(); if (done) break; got += value.length; parts.push(dec.decode(value, {stream: true})); onp(got); }
+  parts.push(dec.decode());
+  return parts.join('');
+}
+async function boot() {
+  E.failed = false; $('retryBtn').hidden = true;
+  setBar(0, '顔検出の準備中…');
+  try {
+    const [txt] = await Promise.all([
+      fetchText(MODEL, got => setBar(got / MODEL_BYTES * .92, `顔検出の準備中 ${mb(Math.min(got, MODEL_BYTES))} / ${mb(MODEL_BYTES)} MB`)),
+      window.faceapi ? null : loadScript(LIB)
+    ]);
+    const fa = window.faceapi, tf = fa.tf;
+    setBar(.95, '顔検出の準備中 仕上げ…');
+    let ok = false;
+    try { ok = await tf.setBackend('webgl'); await tf.ready(); ok = ok && tf.getBackend() === 'webgl'; } catch (e) { ok = false; }
+    if (!ok) { await tf.setBackend('cpu'); await tf.ready(); E.cpu = true; }
+    const j = JSON.parse(txt);
+    await fa.nets.ssdMobilenetv1.loadFromWeightMap(tf.io.decodeWeights(b64(j.data).buffer, j.weights));
+    const g = NET.getContext('2d'); g.fillStyle = '#808080'; g.fillRect(0, 0, 512, 512);
+    await fa.detectAllFaces(NET, new fa.SsdMobilenetv1Options({minConfidence: .5}));
+    E.ready = true;
+    hideBar();
+    $('fineBtn').disabled = false;
+    if (W && !scanned) { pending = false; detect('normal'); }
+    else if (!W) setMsg('写真を選ぶと、顔を自動で見つけて隠します', E.cpu ? 'この端末では顔の検出に少し時間がかかります。' : '見つけた顔は枠で囲まれます。枠をタップするとオン・オフを切り替えられます。');
+  } catch (e) {
+    console.error(e);
+    E.failed = true; hideBar(); $('retryBtn').hidden = false;
+    if (W) { pending = false; setChip(''); $('ctl').disabled = false; }
+    setMsg('顔の自動検出を読み込めませんでした', '通信状況を確かめて「もう一度読み込む」を押してください。手で囲んで追加すれば、検出なしでも隠せます。');
+  }
+}
+
+const TH = (n, mode) => n === 1 ? .4 : mode === 'fine' ? .55 : .6;
+function grid(n) {
+  const L = Math.max(W, H), S2 = Math.round(L / n * 1.3), tw = Math.min(S2, W), th = Math.min(S2, H);
+  const pos = (D, T) => { if (D <= T) return [0]; const c = Math.ceil((D - T) / (T * .7)) + 1; return Array.from({length: c}, (_, i) => Math.round(i * (D - T) / (c - 1))); };
+  const r = [];
+  for (const y of pos(H, th)) for (const x of pos(W, tw)) r.push([x, y, tw, th, n]);
+  return r;
+}
+function regions(mode) {
+  const L = Math.max(W, H), size = n => Math.round(L / n * 1.3);
+  const normal = (E.cpu ? [2] : [2, 3]).filter(n => size(n) >= 400);
+  if (mode !== 'fine') return [[0, 0, W, H, 1], ...normal.flatMap(grid)];
+  return [2, 3, 4, 5].filter(n => !normal.includes(n) && size(n) >= 200).flatMap(grid);
+}
+async function detRegion(x, y, w, h, th) {
+  const fa = window.faceapi, g = NET.getContext('2d'), s = 512 / Math.max(w, h);
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.fillStyle = '#808080'; g.fillRect(0, 0, 512, 512);
+  g.drawImage(src, x, y, w, h, 0, 0, w * s, h * s);
+  const d = await fa.detectAllFaces(NET, new fa.SsdMobilenetv1Options({minConfidence: th, maxResults: 100}));
+  return d.map(q => ({x: x + q.box.x / s, y: y + q.box.y / s, w: q.box.width / s, h: q.box.height / s, ns: Math.max(q.box.width, q.box.height), score: q.score, t: [x, y, w, h]}));
+}
+function ov(a, b) {
+  const ix = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)), iy = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)), I = ix * iy;
+  return [I / (a.w * a.h + b.w * b.h - I), I / Math.min(a.w * a.h, b.w * b.h)];
+}
+function merge(ds) {
+  ds = ds.filter(d => {
+    const [tx, ty, tw, th] = d.t, m = Math.max(2, tw * .004);
+    if (tx > 0 && d.x < tx + m) return false;
+    if (ty > 0 && d.y < ty + m) return false;
+    if (tx + tw < W && d.x + d.w > tx + tw - m) return false;
+    if (ty + th < H && d.y + d.h > ty + th - m) return false;
+    return d.w > 4 && d.h > 4;
+  });
+  ds.sort((a, b) => b.score - a.score);
+  const keep = [];
+  for (const d of ds) if (!keep.some(k => { const [u, c] = ov(d, k); return u > .3 || c > .6; })) keep.push(d);
+  return keep;
+}
+async function detect(mode) {
+  if (!E.ready || busy || !W) return;
+  busy = true; setBusy(true);
+  const regs = regions(mode), found = [], tiled = regs.some(r => r[4] > 1);
+  // a face that is tiny in the whole-photo pass is only trusted at a higher score, since the tiles look at it closer
+  const keep = (d, n) => d.score >= (n === 1 && tiled && d.ns < 40 ? .55 : TH(n, mode));
+  const label = mode === 'fine' ? '小さな顔を探しています' : '顔を探しています';
+  setMsg(label + '…', mode === 'fine' ? '写真を細かく分けて調べています。' : '少しだけお待ちください。');
+  try {
+    for (let i = 0; i < regs.length; i++) {
+      setBar(i / regs.length, `${label} ${i + 1} / ${regs.length}`);
+      setChip(`${label} ${Math.round(i / regs.length * 100)}%`);
+      const [x, y, w, h, n] = regs[i];
+      found.push(...(await detRegion(x, y, w, h, TH(n, mode))).filter(d => keep(d, n)));
+      await tick();
+    }
+  } catch (e) {
+    console.error(e); toast('検出中にエラーが起きました');
+  }
+  const add = merge(found).filter(d => !boxes.some(b => { const [u, c] = ov(d, b); return u > .25 || c > .5; }));
+  if (mode === 'fine' && add.length) pushUndo();
+  if (mode !== 'fine') scanned = true;
+  for (const d of add) boxes.push({id: nid++, x: d.x, y: d.y, w: d.w, h: d.h, on: true, manual: false});
+  busy = false; setBusy(false); hideBar(); setChip('');
+  drawBoxes(); req();
+  if (mode === 'fine') toast(add.length ? `新しく${add.length}か所見つけました` : '新しい顔は見つかりませんでした');
+  status(mode === 'normal' ? add.length : null);
+}
+function setBusy(b) { $('ctl').disabled = b || !W; frame.style.pointerEvents = b ? 'none' : ''; }
+
+/* ---------- loading a photo ---------- */
+function openFile(f) {
+  if (!f) return;
+  if (busy) { toast('顔を探しているところです。終わってからもう一度どうぞ'); return; }
+  if (f.type && !f.type.startsWith('image/')) { toast('画像ファイルを選んでください'); return; }
+  const url = URL.createObjectURL(f), img = new Image();
+  img.onload = () => {
+    const nw = img.naturalWidth, nh = img.naturalHeight;
+    const k = Math.min(1, 4096 / Math.max(nw, nh), Math.sqrt(16.7e6 / (nw * nh)));
+    W = Math.max(1, Math.round(nw * k)); H = Math.max(1, Math.round(nh * k));
+    src.width = view.width = W; src.height = view.height = H;
+    sg.drawImage(img, 0, 0, W, H);
+    URL.revokeObjectURL(url);
+    outType = f.type === 'image/png' ? 'image/png' : 'image/jpeg';
+    baseName = ((f.name || 'photo').replace(/\.[^.]+$/, '').replace(/[^\p{L}\p{N} ._-]/gu, '_').trim() || 'photo').slice(0, 60);
+    boxes = []; undo = []; nid = 1; comparing = false; scanned = false; setAdding(false);
+    $('cmpBtn').setAttribute('aria-pressed', 'false'); $('cmpBtn').textContent = '元の写真と比べる';
+    frame.style.setProperty('--ar', (W / H).toFixed(4));
+    $('empty').hidden = true; frame.hidden = false; $('pickTop').hidden = false;
+    $('ctl').disabled = false; syncUndo(); drawBoxes(); render();
+    if (E.ready) detect('normal');
+    else if (E.failed) status(0);
+    else { pending = true; $('ctl').disabled = true; setMsg('顔検出の準備ができしだい、自動で探します', ''); setChip('準備中…'); }
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); toast('この画像は読み込めませんでした'); setMsg('この画像は読み込めませんでした', 'JPEG・PNG・WebPの写真を選んでください。HEICの写真は、写真アプリから共有するかJPEGに変換すると読み込めます。'); };
+  img.src = url;
+}
+$('file').addEventListener('change', e => { openFile(e.target.files[0]); e.target.value = ''; });
+field.addEventListener('dragover', e => { e.preventDefault(); field.classList.add('over'); });
+field.addEventListener('dragleave', () => field.classList.remove('over'));
+field.addEventListener('drop', e => { e.preventDefault(); field.classList.remove('over'); openFile(e.dataTransfer.files[0]); });
+window.addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])].find(x => x.type.startsWith('image/')); if (f) { e.preventDefault(); openFile(f); } });
+
+/* ---------- regions and effects ---------- */
+function area(b) {
+  if (b.manual) return {x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.w), h: Math.round(b.h)};
+  const p = S.pad / 100;
+  const x0 = clamp(b.x - b.w * p, 0, W), x1 = clamp(b.x + b.w * (1 + p), 0, W);
+  const y0 = clamp(b.y - b.h * p * 1.3, 0, H), y1 = clamp(b.y + b.h * (1 + p * .8), 0, H);
+  return {x: Math.round(x0), y: Math.round(y0), w: Math.max(1, Math.round(x1 - x0)), h: Math.max(1, Math.round(y1 - y0))};
+}
+const BLOCKS = [0, 16, 12, 9, 7, 5];
+function mosaic(r) {
+  const bs = Math.max(2, Math.round(Math.max(r.w, r.h) / BLOCKS[S.level]));
+  const d = sg.getImageData(r.x, r.y, r.w, r.h).data, st = Math.max(1, bs >> 3);
+  for (let by = 0; by < r.h; by += bs) for (let bx = 0; bx < r.w; bx += bs) {
+    const bw = Math.min(bs, r.w - bx), bh = Math.min(bs, r.h - by);
+    let R = 0, G = 0, B = 0, c = 0;
+    for (let y = by; y < by + bh; y += st) for (let x = bx, i = (y * r.w + bx) * 4; x < bx + bw; x += st, i += 4 * st) { R += d[i]; G += d[i + 1]; B += d[i + 2]; c++; }
+    vg.fillStyle = `rgb(${R / c | 0},${G / c | 0},${B / c | 0})`;
+    vg.fillRect(r.x + bx, r.y + by, bw, bh);
+  }
+}
+function shrink(sx, sy, sw, sh, tw, th) {
+  let c = src, f = 0;
+  while (sw / 2 >= tw && sh / 2 >= th) {
+    const t = f ? TA : TB, nw = Math.ceil(sw / 2), nh = Math.ceil(sh / 2); f ^= 1;
+    t.width = nw; t.height = nh;
+    const g = t.getContext('2d'); g.imageSmoothingEnabled = true; g.drawImage(c, sx, sy, sw, sh, 0, 0, nw, nh);
+    c = t; sx = 0; sy = 0; sw = nw; sh = nh;
+  }
+  T1.width = tw; T1.height = th;
+  const g = T1.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(c, sx, sy, sw, sh, 0, 0, tw, th);
+  return T1;
+}
+const BLUR = [0, 12, 9, 7, 5, 4];
+function blur(r0) {
+  const ex = Math.round(r0.w * .2), ey = Math.round(r0.h * .2);
+  const x0 = Math.max(0, r0.x - ex), y0 = Math.max(0, r0.y - ey), x1 = Math.min(W, r0.x + r0.w + ex), y1 = Math.min(H, r0.y + r0.h + ey);
+  const r = {x: x0, y: y0, w: x1 - x0, h: y1 - y0}, k = BLUR[S.level] / Math.max(r0.w, r0.h);
+  const sw = Math.max(2, Math.round(r.w * k)), sh = Math.max(2, Math.round(r.h * k));
+  const small = shrink(r.x, r.y, r.w, r.h, sw, sh);
+  T2.width = sw * 8; T2.height = sh * 8;
+  const g2 = T2.getContext('2d'); g2.imageSmoothingEnabled = true; g2.imageSmoothingQuality = 'high'; g2.drawImage(small, 0, 0, T2.width, T2.height);
+  T3.width = r.w; T3.height = r.h;
+  const g = T3.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.drawImage(T2, 0, 0, r.w, r.h);
+  const cx = r0.x + r0.w / 2 - r.x, cy = r0.y + r0.h / 2 - r.y, rx = r0.w / 2 + ex, ry = r0.h / 2 + ey;
+  g.globalCompositeOperation = 'destination-in';
+  g.save(); g.translate(cx, cy); g.scale(rx, ry);
+  const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+  gr.addColorStop(0, '#000'); gr.addColorStop(.78, '#000'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(-2, -2, 4, 4); g.restore();
+  g.globalCompositeOperation = 'source-over';
+  vg.drawImage(T3, r.x, r.y);
+}
+function rrect(g, x, y, w, h, rad) {
+  g.beginPath(); g.moveTo(x + rad, y); g.arcTo(x + w, y, x + w, y + h, rad); g.arcTo(x + w, y + h, x, y + h, rad); g.arcTo(x, y + h, x, y, rad); g.arcTo(x, y, x + w, y, rad); g.closePath();
+}
+function fill(r) { vg.fillStyle = '#111'; rrect(vg, r.x, r.y, r.w, r.h, Math.min(r.w, r.h) * .18); vg.fill(); }
+const ell = (g, x, y, rx, ry, c) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fillStyle = c; g.fill(); };
+const STAMPS = {
+  smile(g, x, y, r) {
+    ell(g, x, y, r, r, '#ffcc33'); g.lineWidth = r * .06; g.strokeStyle = '#e59b0b'; g.stroke();
+    g.lineWidth = r * .1; g.lineCap = 'round'; g.strokeStyle = '#4a2410';
+    for (const s of [-1, 1]) { g.beginPath(); g.arc(x + s * r * .36, y - r * .14, r * .15, Math.PI * 1.08, Math.PI * 1.92); g.stroke(); }
+    g.beginPath(); g.moveTo(x - r * .56, y + r * .06); g.quadraticCurveTo(x, y + r * .14, x + r * .56, y + r * .06);
+    g.bezierCurveTo(x + r * .5, y + r * .62, x - r * .5, y + r * .62, x - r * .56, y + r * .06); g.closePath();
+    g.fillStyle = '#4a2410'; g.fill();
+    g.save(); g.clip();
+    g.fillStyle = '#fff'; g.fillRect(x - r * .6, y + r * .02, r * 1.2, r * .17);
+    ell(g, x, y + r * .5, r * .26, r * .14, '#ff6f7d');
+    g.restore();
+  },
+  cat(g, x, y, r) {
+    const ear = (s) => { g.beginPath(); g.moveTo(x + s * r * .92, y - r * .1); g.lineTo(x + s * r * .78, y - r * 1.05); g.lineTo(x + s * r * .2, y - r * .78); g.closePath(); g.fillStyle = '#f29b4b'; g.fill();
+      g.beginPath(); g.moveTo(x + s * r * .78, y - r * .32); g.lineTo(x + s * r * .72, y - r * .84); g.lineTo(x + s * r * .38, y - r * .68); g.closePath(); g.fillStyle = '#ffb3c1'; g.fill(); };
+    ear(-1); ear(1);
+    ell(g, x, y, r, r * .92, '#f29b4b');
+    ell(g, x, y + r * .32, r * .5, r * .36, '#fff1e2');
+    ell(g, x - r * .36, y - r * .12, r * .09, r * .15, '#2b1b12'); ell(g, x + r * .36, y - r * .12, r * .09, r * .15, '#2b1b12');
+    g.beginPath(); g.moveTo(x - r * .1, y + r * .14); g.lineTo(x + r * .1, y + r * .14); g.lineTo(x, y + r * .26); g.closePath(); g.fillStyle = '#ff7a9c'; g.fill();
+    g.lineWidth = r * .045; g.lineCap = 'round'; g.strokeStyle = '#2b1b12';
+    g.beginPath(); g.moveTo(x, y + r * .26); g.quadraticCurveTo(x - r * .06, y + r * .4, x - r * .18, y + r * .36); g.moveTo(x, y + r * .26); g.quadraticCurveTo(x + r * .06, y + r * .4, x + r * .18, y + r * .36); g.stroke();
+    g.beginPath(); for (const s of [-1, 1]) for (const k of [-.06, .1]) { g.moveTo(x + s * r * .42, y + r * (.22 + k)); g.lineTo(x + s * r * .95, y + r * (.14 + k * 2)); } g.stroke();
+  },
+  bear(g, x, y, r) {
+    for (const s of [-1, 1]) { ell(g, x + s * r * .7, y - r * .68, r * .32, r * .32, '#8a5a3c'); ell(g, x + s * r * .7, y - r * .68, r * .17, r * .17, '#c99572'); }
+    ell(g, x, y, r, r * .95, '#8a5a3c');
+    ell(g, x, y + r * .3, r * .44, r * .33, '#ecd2b4');
+    ell(g, x, y + r * .17, r * .15, r * .1, '#2b1b12');
+    ell(g, x - r * .36, y - r * .14, r * .085, r * .1, '#2b1b12'); ell(g, x + r * .36, y - r * .14, r * .085, r * .1, '#2b1b12');
+    g.lineWidth = r * .045; g.lineCap = 'round'; g.strokeStyle = '#2b1b12';
+    g.beginPath(); g.moveTo(x, y + r * .26); g.lineTo(x, y + r * .38); g.quadraticCurveTo(x - r * .1, y + r * .48, x - r * .2, y + r * .42); g.moveTo(x, y + r * .38); g.quadraticCurveTo(x + r * .1, y + r * .48, x + r * .2, y + r * .42); g.stroke();
+  }
+};
+const TEMPURA = [{"t":"p","d":"M126 40 C116 10 128 -18 150 -30 C156 -48 178 -50 185 -35 C199 -40 214 -25 205 -10 C218 -1 214 20 197 24 C181 36 152 48 126 40Z","f":"#ff6a3d","s":"#fff","sw":10},{"t":"p","d":"M140 30 C150 8 161 -14 171 -33","s":"#d8431f","sw":4},{"t":"p","d":"M146 34 C164 20 183 6 199 -10","s":"#d8431f","sw":4},{"t":"p","d":"M217.7 104.0 C219.6 108.0 215.4 112.4 214.4 116.5 C213.4 120.6 213.4 124.9 211.7 128.7 C209.9 132.5 205.6 135.4 204.1 139.2 C202.5 143.0 205.1 148.5 202.4 151.4 C199.7 154.4 190.4 153.7 188.0 156.9 C185.7 160.1 188.5 166.0 188.1 170.6 C187.7 175.1 186.8 179.7 185.5 184.0 C184.1 188.4 183.7 194.6 180.1 196.6 C176.6 198.5 168.1 194.4 164.0 195.6 C159.9 196.9 159.1 202.5 155.7 204.3 C152.3 206.0 147.5 205.3 143.7 206.2 C139.9 207.0 136.5 208.1 132.9 209.2 C129.3 210.3 125.6 209.7 122.2 212.7 C118.8 215.8 116.2 225.2 112.5 227.3 C108.8 229.5 104.0 227.2 100.0 225.6 C96.0 224.0 92.2 220.0 88.5 217.9 C84.8 215.8 81.4 214.0 77.7 213.0 C74.0 212.0 69.8 213.3 66.3 212.0 C62.8 210.7 60.2 206.7 56.7 205.1 C53.2 203.5 49.7 202.8 45.3 202.6 C40.8 202.5 33.9 205.6 30.0 204.2 C26.1 202.8 23.7 198.3 21.9 194.2 C20.1 190.1 20.4 184.0 19.2 179.6 C18.1 175.3 17.6 171.2 15.1 168.2 C12.6 165.1 6.4 164.6 4.3 161.5 C2.2 158.3 4.3 152.7 2.4 149.2 C0.5 145.7 -4.4 143.5 -7.2 140.2 C-9.9 136.9 -12.6 133.2 -14.4 129.3 C-16.1 125.4 -19.4 121.1 -17.7 116.9 C-16.1 112.7 -6.1 108.1 -4.3 104.0 C-2.4 99.9 -6.2 96.3 -6.4 92.4 C-6.6 88.5 -5.4 84.8 -5.5 80.7 C-5.6 76.6 -7.9 71.7 -7.0 67.8 C-6.2 64.0 -0.9 61.9 -0.4 57.5 C0.0 53.1 -5.7 45.2 -4.2 41.4 C-2.7 37.6 4.4 36.8 8.5 34.9 C12.6 32.9 16.6 31.2 20.5 29.5 C24.3 27.9 29.4 28.4 31.6 25.0 C33.8 21.5 31.4 12.3 33.5 8.9 C35.7 5.4 41.4 6.6 44.7 4.3 C48.0 2.1 50.2 -2.3 53.4 -4.8 C56.7 -7.2 60.5 -8.9 64.3 -10.3 C68.1 -11.7 71.9 -14.4 76.1 -13.1 C80.2 -11.8 85.3 -3.6 89.3 -2.3 C93.2 -1.0 96.3 -3.7 100.0 -5.3 C103.7 -6.9 107.7 -10.5 111.7 -11.7 C115.7 -13.0 120.0 -13.5 123.9 -12.8 C127.7 -12.1 131.0 -8.7 134.9 -7.6 C138.7 -6.4 143.4 -7.5 147.0 -5.8 C150.6 -4.1 154.0 -1.2 156.3 2.7 C158.5 6.5 158.1 14.1 160.5 17.4 C162.8 20.8 166.5 21.4 170.4 22.6 C174.4 23.9 180.2 23.5 184.2 25.1 C188.3 26.8 192.6 29.0 194.7 32.5 C196.7 35.9 194.8 42.2 196.5 46.0 C198.3 49.8 203.9 51.5 205.2 55.3 C206.4 59.1 204.4 64.5 204.0 68.9 C203.6 73.2 202.9 77.3 202.8 81.3 C202.6 85.3 200.5 89.0 203.0 92.7 C205.5 96.5 215.9 100.0 217.7 104.0Z","f":"#e39a2b","s":"#fff","sw":10},{"t":"p","d":"M205.0 98.0 C205.4 101.7 199.8 105.6 197.9 109.3 C196.1 112.9 195.3 116.4 193.7 119.8 C192.2 123.2 190.2 126.4 188.8 129.7 C187.4 133.0 187.6 137.1 185.3 139.8 C183.1 142.6 176.4 142.6 175.4 146.3 C174.5 150.0 179.7 157.5 179.6 162.0 C179.6 166.4 177.3 170.0 175.1 173.0 C172.8 176.0 170.1 179.2 166.1 180.1 C162.1 181.0 154.6 176.9 151.1 178.4 C147.7 179.8 148.4 187.2 145.5 188.9 C142.6 190.7 137.3 187.8 133.9 188.9 C130.6 190.0 128.4 193.4 125.5 195.5 C122.5 197.6 119.3 198.4 116.1 201.4 C113.0 204.5 110.2 213.6 106.7 213.9 C103.2 214.2 98.7 205.7 95.0 203.2 C91.3 200.8 88.1 200.3 84.8 199.1 C81.5 197.8 78.5 196.0 75.0 195.7 C71.6 195.4 67.1 198.5 63.9 197.5 C60.7 196.6 59.3 190.7 55.6 190.0 C52.0 189.3 46.1 193.5 42.1 193.3 C38.0 193.2 33.8 192.0 31.2 189.3 C28.5 186.7 27.2 181.8 26.2 177.5 C25.3 173.1 27.2 166.4 25.5 163.1 C23.7 159.8 18.8 159.9 15.9 157.7 C13.0 155.6 10.1 153.1 8.0 150.2 C6.0 147.3 5.8 143.4 3.6 140.3 C1.4 137.3 -2.7 135.0 -5.1 131.8 C-7.5 128.7 -10.7 125.2 -10.8 121.4 C-10.9 117.6 -8.1 112.9 -5.8 109.0 C-3.5 105.1 2.5 101.6 3.0 98.0 C3.4 94.4 -1.8 90.9 -3.0 87.3 C-4.1 83.6 -3.8 79.9 -3.9 76.1 C-3.9 72.4 -4.1 68.4 -3.3 64.8 C-2.5 61.2 0.2 58.3 0.8 54.4 C1.4 50.5 -2.1 43.9 0.5 41.3 C3.1 38.6 12.1 40.0 16.2 38.5 C20.3 37.0 22.5 34.8 25.0 32.4 C27.4 30.0 29.7 28.0 30.9 24.0 C32.1 20.0 30.2 11.2 32.4 8.4 C34.7 5.6 41.3 8.9 44.5 7.0 C47.7 5.1 48.7 -1.1 51.8 -3.0 C54.8 -4.9 59.3 -4.1 63.0 -4.3 C66.8 -4.5 70.4 -5.6 74.1 -4.1 C77.9 -2.5 82.1 5.4 85.6 5.0 C89.1 4.5 91.6 -4.4 95.0 -6.8 C98.4 -9.3 102.2 -9.4 105.9 -9.9 C109.6 -10.4 113.6 -11.1 117.0 -9.8 C120.4 -8.5 122.9 -3.6 126.3 -2.3 C129.8 -1.0 135.0 -4.2 137.8 -1.9 C140.6 0.3 141.0 7.9 143.1 11.4 C145.1 15.0 146.9 17.7 149.9 19.4 C153.0 21.0 157.1 20.8 161.4 21.3 C165.6 21.9 172.6 20.4 175.6 22.5 C178.6 24.7 178.1 30.5 179.4 34.3 C180.6 38.0 181.5 41.7 183.0 45.2 C184.4 48.6 187.4 51.3 188.1 54.9 C188.8 58.5 187.2 63.1 187.0 66.9 C186.8 70.7 185.4 74.4 186.8 77.7 C188.1 81.1 192.1 83.7 195.1 87.1 C198.1 90.4 204.5 94.3 205.0 98.0Z","f":"#f7c24c"},{"t":"e","cx":60,"cy":50,"rx":28,"ry":15,"rot":-32,"f":"#ffe6a0","o":0.85},{"t":"e","cx":36,"cy":96,"rx":7,"ry":5.6000000000000005,"rot":20,"f":"#e8a535"},{"t":"e","cx":160,"cy":72,"rx":6,"ry":4.800000000000001,"rot":-10,"f":"#e8a535"},{"t":"e","cx":150,"cy":160,"rx":8,"ry":6.4,"rot":30,"f":"#e39a2b"},{"t":"e","cx":58,"cy":160,"rx":6,"ry":4.800000000000001,"rot":0,"f":"#e8a535"},{"t":"e","cx":112,"cy":40,"rx":5,"ry":4.0,"rot":0,"f":"#ffe08a"},{"t":"e","cx":178,"cy":120,"rx":5,"ry":4.0,"rot":0,"f":"#ffe08a"},{"t":"e","cx":30,"cy":130,"rx":4,"ry":3.2,"rot":0,"f":"#ffe08a"},{"t":"e","cx":100,"cy":182,"rx":6,"ry":4.800000000000001,"rot":10,"f":"#e8a535"},{"t":"e","cx":48,"cy":124,"rx":15,"ry":9,"f":"#ff7d7d","o":0.55},{"t":"e","cx":152,"cy":124,"rx":15,"ry":9,"f":"#ff7d7d","o":0.55},{"t":"e","cx":70,"cy":100,"rx":10,"ry":13,"f":"#2b1a0d"},{"t":"e","cx":130,"cy":100,"rx":10,"ry":13,"f":"#2b1a0d"},{"t":"e","cx":73.5,"cy":95,"rx":3.6,"ry":3.6,"f":"#fff"},{"t":"e","cx":133.5,"cy":95,"rx":3.6,"ry":3.6,"f":"#fff"},{"t":"p","d":"M84 121 Q100 147 116 121 Q100 127 84 121Z","f":"#6b2a10","s":"#6b2a10","sw":3},{"t":"e","cx":100,"cy":134,"rx":6.5,"ry":3.6,"f":"#ff8c8c"}];
+function shapes(g, list, x, y, r) {
+  g.save(); g.translate(x, y); g.scale(r / 100, r / 100); g.translate(-100, -100);
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  for (const s of list) {
+    let p;
+    if (s.t === 'e') { p = new Path2D(); p.ellipse(s.cx, s.cy, s.rx, s.ry, (s.rot || 0) * Math.PI / 180, 0, Math.PI * 2); }
+    else p = new Path2D(s.d);
+    g.globalAlpha = s.o == null ? 1 : s.o;
+    if (s.sw) { g.lineWidth = s.sw; g.strokeStyle = s.s; g.stroke(p); }
+    if (s.f) { g.fillStyle = s.f; g.fill(p); }
+  }
+  g.restore();
+}
+STAMPS.tempura = (g, x, y, r) => shapes(g, TEMPURA, x, y, r);
+function stamp(r) { STAMPS[S.stamp](vg, r.x + r.w / 2, r.y + r.h / 2, Math.max(r.w, r.h) * .53); }
+const FX = {mosaic, blur, fill, stamp};
+function render() {
+  raf = 0;
+  if (!W) return;
+  vg.globalCompositeOperation = 'source-over';
+  vg.drawImage(src, 0, 0);
+  if (comparing) return;
+  for (const b of boxes) if (b.on) { vg.save(); FX[S.style](area(b)); vg.restore(); }
+}
+const req = () => { if (!raf) raf = requestAnimationFrame(render); };
+
+/* ---------- boxes on screen ---------- */
+function drawBoxes() {
+  boxesEl.hidden = !S.show || comparing;
+  let i = 0;
+  boxesEl.innerHTML = boxes.map(b => {
+    const r = area(b); i++;
+    return `<button class="fb" type="button" data-id="${b.id}" aria-pressed="${b.on}" aria-label="顔${i}${b.manual ? '（手動）' : ''}：${b.on ? '隠す' : '隠さない'}" style="left:${(r.x / W * 100).toFixed(3)}%;top:${(r.y / H * 100).toFixed(3)}%;width:${(r.w / W * 100).toFixed(3)}%;height:${(r.h / H * 100).toFixed(3)}%"><span>オフ</span></button>`;
+  }).join('');
+}
+function status(found) {
+  const n = boxes.length, on = boxes.filter(b => b.on).length, off = n - on;
+  if (adding) { setMsg('顔を指でなぞって囲んでください', 'タップすると標準の大きさの枠を置きます。終わったら「追加を終える」を押してください。'); return; }
+  if (!n) { setMsg(E.failed ? '手で囲んで隠せます' : '顔は見つかりませんでした', '「小さな顔をもっと探す」を試すか、「＋ 顔を囲んで追加」で隠したい所を囲んでください。'); return; }
+  setMsg(found != null ? `顔を${found}か所見つけました` : `${on}か所を隠しています`,
+    (off ? `オフの枠が${off}か所あります。` : '') + '枠をタップするとオン・オフ。見落としは「＋ 顔を囲んで追加」で囲めます。');
+}
+boxesEl.addEventListener('click', e => {
+  const el = e.target.closest('.fb'); if (!el || adding) return;
+  const b = boxes.find(q => q.id === +el.dataset.id); if (!b) return;
+  pushUndo(); b.on = !b.on; drawBoxes(); req(); status();
+  boxesEl.querySelector(`[data-id="${b.id}"]`)?.focus();
+});
+
+/* ---------- adding boxes by hand ---------- */
+function setAdding(on) {
+  adding = on; frame.classList.toggle('adding', on);
+  $('addBtn').setAttribute('aria-pressed', String(on));
+  $('addBtn').textContent = on ? '追加を終える' : '＋ 顔を囲んで追加';
+  if (W) status();
+}
+$('addBtn').addEventListener('click', () => { if (comparing) $('cmpBtn').click(); setAdding(!adding); });
+function pt(e) { const r = frame.getBoundingClientRect(); return {x: clamp((e.clientX - r.left) / r.width * W, 0, W), y: clamp((e.clientY - r.top) / r.height * H, 0, H), k: W / r.width}; }
+frame.addEventListener('pointerdown', e => {
+  if (!adding || busy || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  e.preventDefault(); frame.setPointerCapture(e.pointerId);
+  const p = pt(e); drag = {id: e.pointerId, x0: p.x, y0: p.y, x1: p.x, y1: p.y, k: p.k};
+});
+frame.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const p = pt(e); drag.x1 = p.x; drag.y1 = p.y;
+  const x = Math.min(drag.x0, p.x), y = Math.min(drag.y0, p.y), w = Math.abs(p.x - drag.x0), h = Math.abs(p.y - drag.y0);
+  Object.assign(draft.style, {left: x / W * 100 + '%', top: y / H * 100 + '%', width: w / W * 100 + '%', height: h / H * 100 + '%'});
+  draft.hidden = false;
+});
+function endDrag(e, cancel) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const d = drag; drag = null; draft.hidden = true;
+  if (cancel) return;
+  let x = Math.min(d.x0, d.x1), y = Math.min(d.y0, d.y1), w = Math.abs(d.x1 - d.x0), h = Math.abs(d.y1 - d.y0);
+  if (Math.max(w, h) < 12 * d.k) {
+    const on = boxes.filter(b => !b.manual).map(b => area(b).w).sort((a, b) => a - b);
+    const s = on.length ? on[on.length >> 1] : Math.min(W, H) * .14;
+    w = Math.min(s, W); h = Math.min(s * 1.15, H); x = clamp(d.x0 - w / 2, 0, W - w); y = clamp(d.y0 - h / 2, 0, H - h);
+  }
+  pushUndo();
+  boxes.push({id: nid++, x, y, w, h, on: true, manual: true});
+  drawBoxes(); req(); status();
+}
+frame.addEventListener('pointerup', e => endDrag(e, false));
+frame.addEventListener('pointercancel', e => endDrag(e, true));
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && adding) setAdding(false); });
+
+/* ---------- undo ---------- */
+const snap = () => JSON.stringify({b: boxes, s: {style: S.style, level: S.level, pad: S.pad, stamp: S.stamp}});
+function pushUndo(s) { undo.push(s || snap()); if (undo.length > 60) undo.shift(); syncUndo(); }
+const syncUndo = () => { $('undoBtn').disabled = !undo.length; };
+$('undoBtn').addEventListener('click', () => {
+  const s = undo.pop(); syncUndo(); if (!s) return;
+  const o = JSON.parse(s); boxes = o.b; Object.assign(S, o.s); savePrefs(); syncControls(); drawBoxes(); req(); status(); toast('元に戻しました');
+});
+
+/* ---------- settings ---------- */
+function syncControls() {
+  for (const el of document.querySelectorAll('input[name=style]')) el.checked = el.value === S.style;
+  for (const el of document.querySelectorAll('input[name=stamp]')) el.checked = el.value === S.stamp;
+  $('level').value = S.level; $('levelOut').textContent = S.level;
+  $('pad').value = S.pad; $('padOut').textContent = '+' + S.pad + '%';
+  $('showBoxes').checked = S.show;
+  $('levelRow').hidden = !(S.style === 'mosaic' || S.style === 'blur');
+  $('stampRow').hidden = S.style !== 'stamp';
+}
+for (const el of document.querySelectorAll('input[name=style]')) el.addEventListener('change', () => { pushUndo(); S.style = el.value; savePrefs(); syncControls(); req(); });
+for (const el of document.querySelectorAll('input[name=stamp]')) el.addEventListener('change', () => { pushUndo(); S.stamp = el.value; savePrefs(); req(); });
+for (const id of ['level', 'pad']) {
+  const el = $(id);
+  el.addEventListener('input', () => { if (!pre) pre = snap(); S[id] = +el.value; syncControls(); if (id === 'pad') drawBoxes(); req(); });
+  el.addEventListener('change', () => { if (pre) { pushUndo(pre); pre = null; } savePrefs(); });
+}
+$('showBoxes').addEventListener('change', e => { S.show = e.target.checked; savePrefs(); drawBoxes(); });
+$('cmpBtn').addEventListener('click', () => {
+  comparing = !comparing; if (comparing && adding) setAdding(false);
+  $('cmpBtn').setAttribute('aria-pressed', String(comparing));
+  $('cmpBtn').textContent = comparing ? '比べるのをやめる' : '元の写真と比べる';
+  setChip(comparing ? '元の写真' : ''); drawBoxes(); req();
+});
+$('fineBtn').addEventListener('click', () => { if (comparing) $('cmpBtn').click(); setAdding(false); detect('fine'); });
+$('retryBtn').addEventListener('click', boot);
+for (const c of document.querySelectorAll('canvas[data-s]')) { const g = c.getContext('2d'), t = c.dataset.s === 'tempura'; STAMPS[c.dataset.s](g, t ? 36 : 40, t ? 46 : 44, t ? 25 : 26); }
+
+/* ---------- saving ---------- */
+function outBlob() {
+  if (comparing) { comparing = false; render(); comparing = true; } else render();
+  return new Promise(ok => view.toBlob(ok, outType, .92)).finally(() => { if (comparing) render(); });
+}
+function fname() {
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  return `${baseName}_tenpuru-mosaic_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.${outType === 'image/png' ? 'png' : 'jpg'}`;
+}
+let sheetUrl = '', shareFile = null;
+async function openSheet(blob, note) {
+  if (sheetUrl) URL.revokeObjectURL(sheetUrl);
+  sheetUrl = URL.createObjectURL(blob);
+  $('outImg').src = sheetUrl;
+  $('shNote').textContent = note || '画像を長押しすると保存やコピーができます。パソコンでは右クリックで保存できます。';
+  $('shInfo').textContent = `${W} × ${H} px・${outType === 'image/png' ? 'PNG' : 'JPEG'}・${blob.size < 1048576 ? Math.max(1, Math.round(blob.size / 1024)) + ' KB' : mb(blob.size) + ' MB'}`;
+  $('copyBtn').hidden = !(window.ClipboardItem && navigator.clipboard?.write);
+  $('shareBtn').hidden = !(shareFile && navigator.canShare && navigator.canShare({files: [shareFile]}));
+  const d = $('sheet');
+  if (d.showModal) { try { d.showModal(); } catch (e) { d.setAttribute('open', ''); } } else d.setAttribute('open', '');
+}
+const closeSheet = () => { const d = $('sheet'); if (d.close) d.close(); else d.removeAttribute('open'); };
+$('shClose').addEventListener('click', closeSheet);
+$('shareBtn').addEventListener('click', async () => { try { await navigator.share({files: [shareFile]}); } catch (e) {} });
+$('sheet').addEventListener('click', e => { if (e.target === $('sheet')) closeSheet(); });
+let flashT = 0;
+function flash(t) { const b = $('copyBtn'); b.textContent = t; clearTimeout(flashT); flashT = setTimeout(() => b.textContent = '画像をコピー', 2200); }
+$('copyBtn').addEventListener('click', async () => {
+  try {
+    const png = new Promise(ok => view.toBlob(ok, 'image/png'));
+    await navigator.clipboard.write([new ClipboardItem({'image/png': png})]);
+    flash('コピーしました');
+  } catch (e) { flash('コピーできませんでした'); $('shNote').textContent = 'コピーできなかったので、画像を長押しして保存してください。'; }
+});
+$('saveBtn').addEventListener('click', async () => {
+  if (!W) return;
+  if (adding) setAdding(false);
+  const btn = $('saveBtn'); btn.disabled = true;
+  try {
+    const blob = await outBlob();
+    if (!blob) throw new Error('blob');
+    const file = new File([blob], fname(), {type: outType});
+    shareFile = file;
+    const phone = matchMedia('(pointer:coarse)').matches;
+    if (phone && navigator.canShare && navigator.canShare({files: [file]})) {
+      try { await navigator.share({files: [file]}); }
+      catch (e) { if (e.name !== 'AbortError') openSheet(blob, '下の「共有して保存」から写真アプリに保存できます。画像の長押しでも保存できます。'); }
+    } else if (phone) openSheet(blob);
+    else {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      toast('ダウンロードしました');
+    }
+  } catch (e) { console.error(e); toast('画像を作れませんでした'); }
+  btn.disabled = false;
+});
+
+/* ---------- start ---------- */
+syncControls();
+$('fineBtn').disabled = true;
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+boot();
+}
+</script>
+</body>
+</html>
